@@ -1,0 +1,124 @@
+services:
+  n8n-editor:
+    # image: n8nio/n8n:1.114.3
+    build: ./
+    container_name: n8n-editor-container
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=America/Sao_Paulo
+      - N8N_LOG_LEVEL=info
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_RUNNERS_ENABLED=true
+      - DB_SQLITE_POOL_SIZE=1
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - N8N_GIT_NODE_DISABLE_BARE_REPOS=true 
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+        # postgres
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_DATABASE=${DB_POSTGRESDB_DATABASE}
+      - DB_POSTGRESDB_HOST=${DB_POSTGRESDB_HOST}
+      - DB_POSTGRESDB_PORT=${DB_POSTGRESDB_PORT}
+      - DB_POSTGRESDB_USER=${DB_POSTGRESDB_USER}
+      - DB_POSTGRESDB_SCHEMA=${DB_POSTGRESDB_USER}
+      - DB_POSTGRESDB_PASSWORD=${DB_POSTGRESDB_PASSWORD}
+        # Queue Mode
+      - EXECUTIONS_MODE=${EXECUTIONS_MODE}
+      - QUEUE_BULL_REDIS_HOST=${QUEUE_BULL_REDIS_HOST}
+      - QUEUE_BULL_REDIS_PORT=${QUEUE_BULL_REDIS_PORT}
+      - OFFLINE_MANUAL_EXECUTIONS_TO_WORKERS=true
+      - WEBHOOK_URL=${WEBHOOK_URL}    
+      ## permite uso de nodes e pacotes externos 
+      - NODE_FUNCTION_ALLOW_BUILTIN=*
+      - NODE_FUNCTION_ALLOW_EXTERNAL=*
+    volumes:
+      - ./n8n-data:/home/node/.n8n
+    networks:
+      - n8n-rbmn
+    depends_on:
+      - postgres
+      - redis
+    restart: always
+
+  n8n-worker:
+    # image: n8nio/n8n:1.114.3
+    build: ./
+    command: worker
+    container_name: n8n-worker-container
+    ports:
+      - "5679:5678"
+    environment:
+      - GENERIC_TIMEZONE=America/Sao_Paulo
+      - N8N_LOG_LEVEL=info
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_RUNNERS_ENABLED=true
+      - DB_SQLITE_POOL_SIZE=1
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - N8N_GIT_NODE_DISABLE_BARE_REPOS=true 
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+        # postgres
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_DATABASE=${DB_POSTGRESDB_DATABASE}
+      - DB_POSTGRESDB_HOST=${DB_POSTGRESDB_HOST}
+      - DB_POSTGRESDB_PORT=${DB_POSTGRESDB_PORT}
+      - DB_POSTGRESDB_USER=${DB_POSTGRESDB_USER}
+      - DB_POSTGRESDB_SCHEMA=${DB_POSTGRESDB_USER}
+      - DB_POSTGRESDB_PASSWORD=${DB_POSTGRESDB_PASSWORD}
+        # Queue Mode
+      - EXECUTIONS_MODE=${EXECUTIONS_MODE}
+      - QUEUE_BULL_REDIS_HOST=${QUEUE_BULL_REDIS_HOST}
+      - QUEUE_BULL_REDIS_PORT=${QUEUE_BULL_REDIS_PORT}
+      - OFFLINE_MANUAL_EXECUTIONS_TO_WORKERS=true
+      - WEBHOOK_URL=${WEBHOOK_URL}
+        ## permite uso de nodes e pacotes externos 
+      - NODE_FUNCTION_ALLOW_BUILTIN=*
+      - NODE_FUNCTION_ALLOW_EXTERNAL=*
+    volumes:
+      - ./n8n-data:/home/node/.n8n
+    networks:
+      - n8n-rbmn
+    restart: always
+
+  postgres:
+    image: ankane/pgvector
+    ports:
+      - 5432:5432
+    environment:
+      POSTGRES_USER: ${DB_POSTGRESDB_USER}
+      POSTGRES_PASSWORD: ${DB_POSTGRESDB_PASSWORD}
+      POSTGRES_DB: ${DB_POSTGRESDB_DATABASE}
+    volumes:
+      - ./postgres-data:/var/lib/postgresql/data
+    networks:
+      - n8n-rbmn
+    restart: always
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - 6379:6379
+    volumes:
+      - ./redis-data:/data
+    networks:
+      - n8n-rbmn
+    restart: always
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    ports: 
+      - 4040:4040
+    volumes:
+      - ./ngrok.yml:/etc/ngrok.yml
+    command: http --domain=${NGROK_DOMAIN} http://n8n-editor:5678
+    environment:
+      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+    restart: always
+    networks:
+      - n8n-rbmn
+    depends_on:
+      - n8n-editor
+
+networks:
+  n8n-rbmn:
+    driver: bridge
+
